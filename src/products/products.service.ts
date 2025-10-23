@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { DatabaseService } from 'src/database/database.service';
 import { CreateProductDto, UpdateProductDto } from './products.types';
+import { DatabaseService } from 'src/database/database.service';
 
 @Injectable()
 export class ProductsService {
