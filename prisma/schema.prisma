@@ -45,7 +45,7 @@ model Review {
 
 model Tag {
   id          Int      @default(autoincrement())  @id
-  content       String
+  content       String @unique
   products Product[]
 }
 

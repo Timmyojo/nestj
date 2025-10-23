@@ -1,20 +1,50 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from 'generated/prisma';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from 'src/database/database.service';
+import { CreateProductDto, UpdateProductDto } from './products.types';
 
 @Injectable()
 export class ProductsService {
   constructor(private readonly databaseService: DatabaseService) {}
 
-  create(createProductDto: Prisma.ProductCreateInput) {
-    return this.databaseService.product.create({data: createProductDto});
+  async create(data: CreateProductDto) {
+    const {tags, description, ...productData} = data;
+
+    const tagsToCreate = tags?.length
+    ? {
+        connectOrCreate: tags.map(tag => ({
+          where: { content: tag },
+          create: { content: tag },
+        })),
+      }
+    : undefined;
+
+    const descriptionToCreate = description ? {create: { content: description.content }} : undefined;
+
+    return this.databaseService.product.create({
+      data: {
+        ...productData,
+        description: descriptionToCreate,
+        tags: tagsToCreate,
+      },
+      include: {
+        review: true,
+        tags: true,
+        description: true
+      }
+    });
   }
 
-  findAll() {
-    return this.databaseService.product.findMany({});
+  async findAll() {
+    return this.databaseService.product.findMany({
+      include: {
+        description: true,
+        tags: true,
+        review: true
+      }
+    });
   }
 
-  findOne(id: number) {
+  async findOne(id: number) {
     return this.databaseService.product.findUnique({
       where: {
         id,
@@ -27,16 +57,43 @@ export class ProductsService {
     });
   }
 
-  update(id: number, updateProductDto: Prisma.ProductUpdateInput) {
+  async update(id: number, data: UpdateProductDto) {
+    const existing = await this.databaseService.product.findFirst({
+      where: { id, }
+    });
+
+    if (!existing) throw new NotFoundException('Product not found');
+
     return this.databaseService.product.update({
       where: {
         id,
       },
-      data: updateProductDto
+      data: {
+        name: data.name,
+        price: data.price,
+        sale: data.sale,
+        availability: data.availability,
+        description: {
+        upsert: {
+          create: { content: data?.description?.content! },
+          update: { content: data?.description?.content },
+        },
+        },
+        tags: {
+          connectOrCreate: data?.tags?.map(tag => ({
+            where: { content: tag },
+            create: { content: tag },
+          })),
+        },
+    },
+      include: {
+        description: true,
+        tags: true
+      }
     });
   }
 
-  remove(id: number) {
+  async remove(id: number) {
     return this.databaseService.product.delete({
       where: {
         id
